@@ -6,21 +6,6 @@ import BookCard from "@/components/book-card";
 import PostCard from "@/components/post-card";
 import { useDemoStore } from "@/lib/demo-store";
 
-const genres = [
-  "Romance",
-  "Mystery",
-  "Science Fiction",
-  "Fantasy",
-  "Historical Fiction",
-  "Thriller",
-  "Horror",
-  "Young Adult",
-  "Manga & Anime",
-  "Light Novels",
-  "Comics",
-  "Poetry",
-];
-
 const readingHistory = [
   {
     title: "Broken Rival",
@@ -50,8 +35,24 @@ const readingHistory = [
 ];
 
 export default function Home() {
-  const { books, posts, currentUser } = useDemoStore();
+  const { books, posts, currentUser, dataError, ratings } = useDemoStore();
   const featuredBooks = books.slice(0, 6);
+  const booksById = new Map(books.map((book) => [book.id, book]));
+  const genreTotals = new Map<string, { genre: string; total: number; count: number }>();
+  for (const rating of ratings) {
+    const book = booksById.get(rating.bookId);
+    if (!book || !Number.isInteger(rating.value) || rating.value < 1 || rating.value > 5) continue;
+    const genre = book.genre.trim();
+    if (!genre) continue;
+    const key = genre.toLowerCase();
+    const current = genreTotals.get(key) ?? { genre, total: 0, count: 0 };
+    current.total += rating.value;
+    current.count += 1;
+    genreTotals.set(key, current);
+  }
+  const topGenres = Array.from(genreTotals.values())
+    .map(({ genre, total, count }) => ({ genre, average: total / count }))
+    .sort((a, b) => b.average - a.average || a.genre.localeCompare(b.genre));
 
   return (
     <main className="library-page">
@@ -61,16 +62,17 @@ export default function Home() {
           <h2>Top Book Recommendations</h2>
         </div>
         <div className="genre-list">
-          {genres.map((genre, index) => {
-            const count = books.filter((book) => book.genre.toLowerCase() === genre.toLowerCase()).length;
+          {topGenres.length ? topGenres.map(({ genre, average }, index) => {
             return (
               <Link className="genre-link" href={`/books?genre=${encodeURIComponent(genre)}`} key={genre}>
-                <span className="genre-index">0{index + 1}</span>
+              <span className="genre-index">{String(index + 1).padStart(2, "0")}</span>
                 <span>{genre}</span>
-                <span className="genre-count">{count || "—"}</span>
+              <span className="genre-rating" aria-label={`${average.toFixed(1)} out of 5 stars`}>
+                <span aria-hidden="true">★</span> {average.toFixed(1)}
+              </span>
               </Link>
             );
-          })}
+          }) : <p className="genre-empty">Rate a book you’ve read to see the community’s favorite genres here.</p>}
         </div>
         <div className="sidebar-note">
           <span className="note-icon" aria-hidden="true">✳</span>
@@ -98,6 +100,7 @@ export default function Home() {
         <div className="book-shelf" aria-label="Featured books">
           {featuredBooks.map((book, index) => <BookCard book={book} key={book.id} priority={index < 3} />)}
         </div>
+        {dataError && <p className="form-error" role="alert">{dataError}</p>}
 
         <section className="community-callout glass-panel">
           <div className="callout-mark" aria-hidden="true">✳</div>

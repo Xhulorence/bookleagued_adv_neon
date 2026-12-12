@@ -16,6 +16,7 @@ export default function BookForm({ searchParams }: { searchParams: Promise<{ edi
   const [description, setDescription] = useState<string>();
   const [coverImageUrl, setCoverImageUrl] = useState<string>();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const titleValue = title ?? book?.title ?? "";
   const authorValue = author ?? book?.author ?? "";
   const genreValue = genre ?? book?.genre ?? bookGenres[0];
@@ -28,7 +29,7 @@ export default function BookForm({ searchParams }: { searchParams: Promise<{ edi
     return <main className="content-page"><div className="empty-state glass-panel"><h2>You can only edit books you added.</h2><Link href="/books">Back to books</Link></div></main>;
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     try {
@@ -36,7 +37,8 @@ export default function BookForm({ searchParams }: { searchParams: Promise<{ edi
         setError("Please provide a title, author, and description.");
         return;
       }
-      saveBook({
+      setBusy(true);
+      await saveBook({
         title: titleValue.trim(),
         author: authorValue.trim(),
         genre: genreValue,
@@ -46,6 +48,8 @@ export default function BookForm({ searchParams }: { searchParams: Promise<{ edi
       router.push("/profile");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save this book.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -59,7 +63,7 @@ export default function BookForm({ searchParams }: { searchParams: Promise<{ edi
         <div className="form-field"><label htmlFor="book-cover">Cover image URL <span>(optional)</span></label><input id="book-cover" onChange={(event) => setCoverImageUrl(event.target.value)} placeholder="/images/books/..." value={coverValue} /></div>
         <div className="form-field"><label htmlFor="book-description">Description</label><textarea id="book-description" onChange={(event) => setDescription(event.target.value)} required rows={5} value={descriptionValue} /></div>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="form-actions"><Link className="button button-quiet" href="/profile">Cancel</Link><button className="button button-green" type="submit">{editId ? "Save changes" : "Add book"}</button></div>
+        <div className="form-actions"><Link className="button button-quiet" href="/profile">Cancel</Link><button className="button button-green" disabled={busy} type="submit">{busy ? "Saving…" : editId ? "Save changes" : "Add book"}</button></div>
       </form>
     </main>
   );

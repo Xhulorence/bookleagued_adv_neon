@@ -9,7 +9,7 @@ import { useDemoStore } from "@/lib/demo-store";
 export default function PostDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const { books, comments, currentUser, deleteComment, posts, saveComment, getUser } = useDemoStore();
+  const { books, comments, currentUser, deleteComment, deletePost, posts, saveComment, getUser } = useDemoStore();
   const [commentText, setCommentText] = useState("");
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -19,6 +19,7 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
   const book = books.find((item) => item.id === post.bookId);
   const coverImageUrl = post.coverImageUrl || book?.coverImageUrl;
   const author = getUser(post.authorUserId);
+  const ownsPost = currentUser?.id === post.authorUserId;
   const threadComments = comments.filter((item) => item.postId === post.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
   function addComment(event: FormEvent<HTMLFormElement>) {
@@ -41,6 +42,12 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
 
   function removeComment(commentId: string) {
     if (window.confirm("Remove your comment?")) deleteComment(commentId);
+  }
+
+  function removePost() {
+    if (!ownsPost || !window.confirm("Are you sure you want to delete this post? Its comments will also be deleted.")) return;
+    deletePost(postId);
+    router.push("/groups");
   }
 
   return (
@@ -80,7 +87,12 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
         <h1>{post.title}</h1>
         <p className="post-full-content">{post.description}</p>
         <div className="detail-actions">
-          {currentUser?.id === post.authorUserId && <Link className="button button-quiet" href={`/posts/new?edit=${post.id}`}>Edit post</Link>}
+          {ownsPost && (
+            <div className="post-owner-actions">
+              <Link href={`/posts/new?edit=${post.id}`}>Edit post</Link>
+              <button onClick={removePost} type="button">Delete post</button>
+            </div>
+          )}
           {book && <Link className="button button-quiet" href={`/books/${book.id}`}>Book details</Link>}
         </div>
       </article>

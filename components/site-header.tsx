@@ -28,11 +28,11 @@ function SiteHeaderContent() {
 
   if (pathname === "/login" || pathname === "/signup") return null;
 
-  function signOut() {
-    logout();
+  async function signOut() {
+    await logout();
     setMenuOpen(false);
     setLogoutConfirmOpen(false);
-    router.push("/login");
+    router.replace("/login");
   }
 
   function requestSignOut() {
@@ -57,6 +57,7 @@ function SiteHeaderContent() {
         <Link className={pathname === "/" ? "active" : ""} href="/">Home</Link>
         <Link className={pathname.startsWith("/books") ? "active" : ""} href="/books">Books</Link>
         <Link className={pathname.startsWith("/groups") ? "active" : ""} href="/groups">Groups</Link>
+        <Link className={pathname.startsWith("/saved") ? "active" : ""} href="/saved">Saved</Link>
       </nav>
 
       <div className="header-actions">
@@ -99,6 +100,7 @@ function SiteHeaderContent() {
             {menuOpen && (
               <div className="profile-dropdown">
                 <Link href="/profile" onClick={() => setMenuOpen(false)}>My profile</Link>
+                <Link href="/saved" onClick={() => setMenuOpen(false)}>Saved books</Link>
                 <Link href="/posts/new" onClick={() => setMenuOpen(false)}>Write a post</Link>
                 <button onClick={requestSignOut} type="button">Log out</button>
               </div>

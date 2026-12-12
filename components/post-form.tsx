@@ -79,7 +79,7 @@ export default function PostForm({ searchParams }: { searchParams: Promise<{ edi
                 setBookId(nextBookId);
                 setCoverImageUrl(undefined);
                 const nextBook = books.find((book) => book.id === nextBookId);
-                if (nextBook) setCoverImageUrl(nextBook.coverImageUrl);
+                if (nextBook) setCoverImageUrl(nextBook.coverImageUrl ?? undefined);
               }}
               value={bookValue}
             >

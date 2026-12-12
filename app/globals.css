@@ -85,6 +85,36 @@ textarea:focus-visible {
     url("/images/book-page-library.jpg") center 48% / cover fixed;
 }
 
+.rating-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #b7ad88;
+  line-height: 1;
+}
+
+.rating-star {
+  padding: 0;
+  border: 0;
+  background: linear-gradient(90deg, #d6a900 var(--star-fill), #b7ad88 var(--star-fill));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+button.rating-star {
+  cursor: pointer;
+  transition: color 140ms ease, transform 140ms ease;
+}
+
+button.rating-star:hover,
+button.rating-star.is-hovered {
+  filter: brightness(0.9);
+  transform: scale(1.12);
+}
+
 .site-header {
   position: relative;
   z-index: 2;
@@ -275,12 +305,19 @@ textarea:focus-visible {
 }
 
 .panel-heading h2 {
-  margin: 10px 0 22px;
+  margin: 8px 0 20px;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 24px;
-  font-weight: 600;
+  color: #2f4d36;
+  font-size: 18px;
+  font-weight: 500;
   letter-spacing: -0.035em;
-  line-height: 1.15;
+  line-height: 1.2;
+}
+
+.panel-heading .eyebrow {
+  color: #92741c;
+  font-size: 9px;
+  letter-spacing: 0.16em;
 }
 
 .genre-list {
@@ -292,42 +329,53 @@ textarea:focus-visible {
   min-height: 50px;
   grid-template-columns: 20px 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   border-top: 1px solid var(--line);
-  color: #1f3a28;
-  font-size: 13px;
-  font-weight: 800;
+  color: #36553b;
+  font-size: 14px;
+  font-weight: 600;
   transition: color 150ms ease, padding 150ms ease;
-}
-
-.genre-link:nth-child(even) {
-  color: #3d7450;
-}
-
-.genre-link:nth-child(3n) {
-  color: #7a6930;
 }
 
 .genre-link:hover {
   padding-left: 4px;
-  color: var(--green);
+  color: #2c8a55;
 }
 
 .genre-index {
-  color: #87977f;
-  font-size: 10px;
-  font-weight: 800;
+  color: #9a8b5a;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.genre-count {
-  min-width: 39px;
+.genre-rating {
+  display: inline-flex;
+  min-width: 53px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 5px 7px;
+  border: 1px solid rgb(184 148 38 / 20%);
   border-radius: 99px;
-  background: #e8d867;
-  color: #35513a;
+  background: #fff3c9;
+  color: #48613a;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   text-align: center;
+}
+
+.genre-rating > span {
+  color: #bd9200;
+  font-size: 12px;
+}
+
+.genre-empty {
+  margin: 0;
+  padding: 13px 0;
+  color: #77806d;
+  font-size: 12px;
+  line-height: 1.65;
 }
 
 .sidebar-note {
@@ -510,6 +558,49 @@ textarea:focus-visible {
   margin: 0;
   color: rgb(255 255 255 / 66%);
   font-size: 11px;
+}
+
+.save-book-control {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.save-book-button {
+  min-height: 31px;
+  padding: 0 11px;
+  border: 1px solid rgb(255 242 161 / 48%);
+  border-radius: 99px;
+  background: rgb(255 255 255 / 10%);
+  color: #fff1a1;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 800;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.save-book-button:hover,
+.save-book-button.is-saved {
+  background: #fff0a0;
+  color: #35553c;
+}
+
+.save-book-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.save-book-error {
+  color: #ffd3c8;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.profile-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 
 .community-callout {
@@ -2111,6 +2202,59 @@ textarea:focus-visible {
   color: #586656;
   font-size: 14px;
   line-height: 1.85;
+}
+
+.book-rating-panel {
+  display: grid;
+  gap: 15px;
+  max-width: 570px;
+  margin: 22px 0 20px;
+  padding: 16px 18px;
+  border: 1px solid rgb(82 111 75 / 14%);
+  border-radius: 14px;
+  background: rgb(255 253 241 / 75%);
+}
+
+.rating-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 6px;
+  color: #52634d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.book-reader-rating {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.button-read {
+  min-height: 40px;
+  padding: 0 16px;
+  background: #e2efd9;
+  color: #376344;
+  cursor: default;
+}
+
+.your-rating p,
+.rating-sign-in {
+  margin: 6px 0 0;
+  color: #657160;
+  font-size: 12px;
+}
+
+.rating-sign-in a {
+  color: #2e8050;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .button-quiet {

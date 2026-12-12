@@ -2,11 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useDemoStore, type Post } from "@/lib/demo-store";
 
 export default function PostCard({ post }: { post: Post }) {
-  const router = useRouter();
   const { books, comments, currentUser, deletePost, getUser } = useDemoStore();
   const book = books.find((item) => item.id === post.bookId);
   const coverImageUrl = post.coverImageUrl || book?.coverImageUrl;
@@ -15,10 +13,7 @@ export default function PostCard({ post }: { post: Post }) {
   const commentCount = comments.filter((comment) => comment.postId === post.id).length;
 
   function removePost() {
-    if (window.confirm("Delete this discussion and its comments?")) {
-      deletePost(post.id);
-      router.refresh();
-    }
+    if (owned && window.confirm("Are you sure you want to delete this post? Its comments will also be deleted.")) deletePost(post.id);
   }
 
   return (

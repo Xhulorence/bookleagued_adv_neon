@@ -6,7 +6,7 @@ import { useDemoStore } from "@/lib/demo-store";
 
 export default function BooksCatalog({ searchParams }: { searchParams: Promise<{ genre?: string }> }) {
   const { genre: initialGenre = "All genres" } = use(searchParams);
-  const { books } = useDemoStore();
+  const { books, dataError, ready } = useDemoStore();
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState(initialGenre);
   const genres = ["All genres", ...new Set(books.map((book) => book.genre))];
@@ -38,11 +38,13 @@ export default function BooksCatalog({ searchParams }: { searchParams: Promise<{
         </label>
       </div>
       <div className="results-caption">{filtered.length} {filtered.length === 1 ? "book" : "books"} on the shelf</div>
-      {filtered.length ? (
+      {dataError && <p className="form-error" role="alert">{dataError}</p>}
+      {!ready && <div className="empty-state glass-panel">Loading books from the library…</div>}
+      {ready && filtered.length ? (
         <div className="catalog-grid">{filtered.map((book, index) => <BookCard book={book} key={book.id} priority={index < 4} />)}</div>
-      ) : (
+      ) : ready && !dataError ? (
         <div className="empty-state glass-panel"><span>✿</span><h2>No books found just yet</h2><p>Try another title or genre, or add a new book to the shelf.</p></div>
-      )}
+      ) : null}
     </main>
   );
 }

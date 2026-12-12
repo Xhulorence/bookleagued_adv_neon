@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Book } from "@/lib/demo-store";
+import SaveBookButton from "@/components/save-book-button";
 
 export default function BookCard({ book, priority = false }: { book: Book; priority?: boolean }) {
   return (
@@ -20,6 +21,7 @@ export default function BookCard({ book, priority = false }: { book: Book; prior
         <span>{book.genre}</span>
         <h3><Link href={`/books/${book.id}`}>{book.title}</Link></h3>
         <p>{book.author}</p>
+        <SaveBookButton bookId={book.id} />
       </div>
     </article>
   );
