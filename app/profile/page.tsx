@@ -58,6 +58,15 @@ function ProfileEditor({ currentUser }: { currentUser: Reader }) {
     }
   }
 
+  async function removeComment(commentId: string) {
+    if (!window.confirm("Remove this comment?")) return;
+    try {
+      await deleteComment(commentId);
+    } catch (reason) {
+      setProfileError(reason instanceof Error ? reason.message : "Could not remove your comment.");
+    }
+  }
+
   async function removeAccount() {
     const confirmed = window.confirm("Delete your account and its saved books? This cannot be undone.");
     if (confirmed) {
@@ -137,7 +146,7 @@ function ProfileEditor({ currentUser }: { currentUser: Reader }) {
         <div className="comment-list">
           {ownComments.map((comment) => {
             const post = posts.find((item) => item.id === comment.postId);
-            return <article className="comment-card glass-panel" key={comment.id}><div className="comment-heading"><strong>On: {post?.title ?? "Discussion"}</strong><div className="post-owner-actions">{post && <Link href={`/posts/${post.id}`}>Open</Link>}<button onClick={() => { if (window.confirm("Remove this comment?")) deleteComment(comment.id); }} type="button">Delete</button></div></div><p>{comment.content}</p>{post && <span className="comment-author">Conversation by {getUser(post.authorUserId)?.name ?? "a reader"}</span>}</article>;
+            return <article className="comment-card glass-panel" key={comment.id}><div className="comment-heading"><strong>On: {post?.title ?? "Discussion"}</strong><div className="post-owner-actions">{post && <Link href={`/posts/${post.id}`}>Open</Link>}<button onClick={() => void removeComment(comment.id)} type="button">Delete</button></div></div><p>{comment.content}</p>{post && <span className="comment-author">Conversation by {getUser(post.authorUserId)?.name ?? "a reader"}</span>}</article>;
           })}
           {!ownComments.length && <div className="empty-state glass-panel"><p>Your comments on reader discussions will appear here.</p></div>}
         </div>

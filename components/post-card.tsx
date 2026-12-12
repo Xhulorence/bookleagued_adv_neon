@@ -12,8 +12,13 @@ export default function PostCard({ post }: { post: Post }) {
   const owned = currentUser?.id === post.authorUserId;
   const commentCount = comments.filter((comment) => comment.postId === post.id).length;
 
-  function removePost() {
-    if (owned && window.confirm("Are you sure you want to delete this post? Its comments will also be deleted.")) deletePost(post.id);
+  async function removePost() {
+    if (!owned || !window.confirm("Are you sure you want to delete this post? Its comments will also be deleted.")) return;
+    try {
+      await deletePost(post.id);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not delete the discussion.");
+    }
   }
 
   return (

@@ -13,6 +13,7 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
   const [commentText, setCommentText] = useState("");
   const [editingComment, setEditingComment] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
+  const [commentError, setCommentError] = useState("");
   const post = posts.find((item) => item.id === id);
   if (!post) return <main className="content-page"><div className="empty-state glass-panel"><span>✿</span><h1>That conversation has ended.</h1><Link href="/groups">Browse discussions</Link></div></main>;
   const postId = post.id;
@@ -22,32 +23,52 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
   const ownsPost = currentUser?.id === post.authorUserId;
   const threadComments = comments.filter((item) => item.postId === post.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-  function addComment(event: FormEvent<HTMLFormElement>) {
+  async function addComment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!currentUser) {
       router.push("/login");
       return;
     }
     if (!commentText.trim()) return;
-    saveComment(commentText, postId);
-    setCommentText("");
+    setCommentError("");
+    try {
+      await saveComment(commentText, postId);
+      setCommentText("");
+    } catch (reason) {
+      setCommentError(reason instanceof Error ? reason.message : "Could not post your comment.");
+    }
   }
 
-  function updateComment(event: FormEvent<HTMLFormElement>, commentId: string) {
+  async function updateComment(event: FormEvent<HTMLFormElement>, commentId: string) {
     event.preventDefault();
     if (!editText.trim()) return;
-    saveComment(editText, postId, commentId);
-    setEditingComment(null);
+    setCommentError("");
+    try {
+      await saveComment(editText, postId, commentId);
+      setEditingComment(null);
+    } catch (reason) {
+      setCommentError(reason instanceof Error ? reason.message : "Could not save your comment.");
+    }
   }
 
-  function removeComment(commentId: string) {
-    if (window.confirm("Remove your comment?")) deleteComment(commentId);
+  async function removeComment(commentId: string) {
+    if (!window.confirm("Remove your comment?")) return;
+    setCommentError("");
+    try {
+      await deleteComment(commentId);
+    } catch (reason) {
+      setCommentError(reason instanceof Error ? reason.message : "Could not remove your comment.");
+    }
   }
 
-  function removePost() {
+  async function removePost() {
     if (!ownsPost || !window.confirm("Are you sure you want to delete this post? Its comments will also be deleted.")) return;
-    deletePost(postId);
-    router.push("/groups");
+    try {
+      await deletePost(postId);
+      router.push("/groups");
+    } catch (reason) {
+      setCommentError(reason instanceof Error ? reason.message : "Could not delete the discussion.");
+    }
   }
 
   return (
@@ -138,6 +159,7 @@ export default function PostDetail({ params }: { params: Promise<{ id: string }>
         <form className="comment-form glass-panel" onSubmit={addComment}>
           <label htmlFor="new-comment">Add your thought</label>
           <textarea id="new-comment" onChange={(event) => setCommentText(event.target.value)} placeholder={currentUser ? "What would you like to add?" : "Log in to join the conversation"} required={Boolean(currentUser)} rows={3} value={commentText} />
+          {commentError && <p className="form-error" role="alert">{commentError}</p>}
           <button className="button button-green" type="submit">{currentUser ? "Post comment" : "Log in to comment"} <span>↗</span></button>
         </form>
       </section>

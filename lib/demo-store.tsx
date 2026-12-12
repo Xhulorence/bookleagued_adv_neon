@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { signOut, useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth/client";
 
 export type Reader = {
   id: string;
@@ -40,6 +40,7 @@ export type Post = {
   coverImageUrl?: string;
   readingUrl?: string;
   authorUserId: string;
+  author?: Reader;
   createdAt: string;
   updatedAt: string;
 };
@@ -49,6 +50,7 @@ export type Comment = {
   content: string;
   postId: string;
   authorUserId: string;
+  author?: Reader;
   createdAt: string;
 };
 
@@ -88,120 +90,29 @@ type AppStore = StoreData & {
   saveBook: (book: Omit<Book, "id" | "createdAt" | "addedByUserId">, id?: string) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
   toggleSavedBook: (bookId: string) => Promise<void>;
-  savePost: (post: Omit<Post, "id" | "createdAt" | "updatedAt" | "authorUserId">, id?: string) => string;
-  deletePost: (id: string) => void;
-  saveComment: (content: string, postId: string, id?: string) => void;
-  deleteComment: (id: string) => void;
-  markBookAsRead: (bookId: string) => void;
-  saveRating: (bookId: string, value: number) => void;
+  savePost: (post: Omit<Post, "id" | "createdAt" | "updatedAt" | "authorUserId" | "author">, id?: string) => Promise<string>;
+  deletePost: (id: string) => Promise<void>;
+  saveComment: (content: string, postId: string, id?: string) => Promise<void>;
+  deleteComment: (id: string) => Promise<void>;
+  markBookAsRead: (bookId: string) => Promise<void>;
+  saveRating: (bookId: string, value: number) => Promise<void>;
   getUser: (id: string) => Reader | undefined;
 };
-
-const STORAGE_KEY = "bookleagued-community-v2";
-const LEGACY_STORAGE_KEY = "bookleagued-demo-v1";
-const seededAt = "2026-01-15T12:00:00.000Z";
-const seedAuthorId = "reader-demo";
-
-const initialPosts: Post[] = [
-  {
-    id: "post-cozy-romance",
-    title: "A romance that feels like coming home",
-    description: "Broken Rival was such a warm surprise. I loved the playful dialogue and how the characters slowly learned to trust each other. What is your favorite feel-good romance?",
-    bookId: "broken-rival",
-    coverImageUrl: "/images/books/broken-rival.jpg",
-    readingUrl: "https://www.google.com/search?q=Broken+Rival+Tessa+Bailey",
-    authorUserId: seedAuthorId,
-    createdAt: seededAt,
-    updatedAt: seededAt,
-  },
-  {
-    id: "post-holmes",
-    title: "Sherlock Holmes still has the best reveal",
-    description: "I revisited these stories on a rainy weekend and got completely swept up in the clues again. Share your favorite mystery that kept you guessing.",
-    bookId: "sherlock-holmes",
-    coverImageUrl: "/images/books/sherlock-holmes.jpg",
-    readingUrl: "https://www.google.com/search?q=The+Complete+Sherlock+Holmes",
-    authorUserId: seedAuthorId,
-    createdAt: seededAt,
-    updatedAt: seededAt,
-  },
-];
-
-const initialComments: Comment[] = [
-  {
-    id: "comment-willow",
-    content: "This sounds lovely. Adding it to my weekend reading stack!",
-    postId: "post-cozy-romance",
-    authorUserId: seedAuthorId,
-    createdAt: seededAt,
-  },
-  {
-    id: "comment-mystery",
-    content: "The clues are so satisfying on a reread, too.",
-    postId: "post-holmes",
-    authorUserId: seedAuthorId,
-    createdAt: seededAt,
-  },
-];
 
 function makeInitialStore(): StoreData {
   return {
     users: [],
     books: [],
-    posts: initialPosts,
-    comments: initialComments,
+    posts: [],
+    comments: [],
     ratings: [],
     bookReads: [],
     savedBookIds: [],
   };
 }
 
-function makeId(prefix: string) {
-  return `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
-}
-
-function cachedReader(value: unknown): Reader | null {
-  if (!isRecord(value) || typeof value.id !== "string" || value.id === seedAuthorId || typeof value.name !== "string") return null;
-  const name = value.name.slice(0, 80);
-  return {
-    id: value.id,
-    name,
-    email: "",
-    avatar: typeof value.avatar === "string" ? value.avatar.slice(0, 2) : name.slice(0, 1).toUpperCase(),
-    avatarImageUrl: typeof value.avatarImageUrl === "string" ? value.avatarImageUrl : undefined,
-    bio: typeof value.bio === "string" ? value.bio.slice(0, 240) : "",
-    createdAt: typeof value.createdAt === "string" ? value.createdAt : seededAt,
-  };
-}
-
-function loadCommunityData(saved: string | null): StoreData {
-  if (!saved) return makeInitialStore();
-  const parsed: unknown = JSON.parse(saved);
-  if (!isRecord(parsed)) return makeInitialStore();
-
-  const users = Array.isArray(parsed.users)
-    ? parsed.users.map(cachedReader).filter((reader): reader is Reader => reader !== null)
-    : [];
-  const posts = Array.isArray(parsed.posts) ? parsed.posts as Post[] : initialPosts;
-  const comments = Array.isArray(parsed.comments) ? parsed.comments as Comment[] : initialComments;
-
-  return {
-    users,
-    books: [],
-    posts: posts.map((post) => ({
-      ...post,
-      coverImageUrl: post.coverImageUrl ?? (post.id === "post-cozy-romance" ? "/images/books/broken-rival.jpg" : post.id === "post-holmes" ? "/images/books/sherlock-holmes.jpg" : undefined),
-      readingUrl: post.readingUrl ?? (post.id === "post-cozy-romance" ? "https://www.google.com/search?q=Broken+Rival+Tessa+Bailey" : post.id === "post-holmes" ? "https://www.google.com/search?q=The+Complete+Sherlock+Holmes" : undefined),
-    })),
-    comments,
-    ratings: Array.isArray(parsed.ratings) ? parsed.ratings as Rating[] : [],
-    bookReads: Array.isArray(parsed.bookReads) ? parsed.bookReads as BookRead[] : [],
-    savedBookIds: [],
-  };
 }
 
 async function responseError(response: Response, fallback: string) {
@@ -224,63 +135,73 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
 const StoreContext = createContext<AppStore | null>(null);
 
 export function DemoStoreProvider({ children }: { children: ReactNode }) {
-  const { data: session, status, update: updateSession } = useSession();
+  const { data: session, isPending: sessionPending } = authClient.useSession();
   const [store, setStore] = useState<StoreData>(makeInitialStore);
+  const [currentUser, setCurrentUser] = useState<Reader | null>(null);
   const [loadResult, setLoadResult] = useState<{ sessionKey: string; error: string | null } | null>(null);
   const sessionUser = session?.user;
-  const sessionKey = status === "loading" ? "loading" : sessionUser?.id ?? "guest";
+  const hasSession = Boolean(sessionUser?.id);
+  const sessionKey = sessionPending ? "loading" : sessionUser?.id ?? "guest";
   const ready = loadResult?.sessionKey === sessionKey;
   const dataError = ready ? loadResult.error : null;
-  const currentUser = useMemo<Reader | null>(() => sessionUser?.id
-    ? {
-        id: sessionUser.id,
-        name: sessionUser.name ?? "",
-        email: sessionUser.email ?? "",
-        avatar: sessionUser.avatar ?? sessionUser.name?.slice(0, 1).toUpperCase() ?? "R",
-        avatarImageUrl: sessionUser.avatarImageUrl ?? undefined,
-        bio: sessionUser.bio ?? "",
-        createdAt: sessionUser.createdAt ?? new Date().toISOString(),
-      }
-    : null, [sessionUser]);
 
   useEffect(() => {
-    if (status === "loading") return;
+    if (sessionPending) return;
     let active = true;
     const controller = new AbortController();
 
     async function loadDatabaseData() {
-      let cached = makeInitialStore();
       let loadError: string | null = null;
+      let profile: Reader | null = null;
+
       try {
-        const saved = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-        cached = loadCommunityData(saved);
-        localStorage.removeItem(LEGACY_STORAGE_KEY);
+        if (hasSession) {
+          profile = await apiRequest<Reader>("/api/profile", { cache: "no-store", signal: controller.signal });
+        }
+        if (!active) return;
+        setCurrentUser(profile);
       } catch (error) {
-        console.error("Could not load local discussion data.", error);
+        if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
+        console.error("Could not load the authenticated reader profile.", error);
+        setCurrentUser(null);
+        setStore(makeInitialStore());
+        setLoadResult({
+          sessionKey,
+          error: error instanceof Error ? error.message : "Your profile could not be loaded.",
+        });
+        return;
       }
 
       if (window.location.pathname === "/login" || window.location.pathname === "/signup") {
         if (!active) return;
-        setStore({ ...cached, books: [], savedBookIds: [] });
+        setStore(makeInitialStore());
         setLoadResult({ sessionKey, error: null });
         return;
       }
 
       try {
-        const booksResponse = await fetch("/api/books", { cache: "no-store", signal: controller.signal });
-        if (!booksResponse.ok) throw new Error(await responseError(booksResponse, "The book collection is unavailable"));
-        const books = await booksResponse.json() as Book[];
-        let savedBookIds: string[] = [];
-        if (status === "authenticated") {
-          savedBookIds = await apiRequest<string[]>("/api/saved-books", { cache: "no-store", signal: controller.signal });
-        }
+        const [books, posts, comments, ratings, bookReads, savedBookIds] = await Promise.all([
+          apiRequest<Book[]>("/api/books", { cache: "no-store", signal: controller.signal }),
+          apiRequest<Post[]>("/api/posts", { cache: "no-store", signal: controller.signal }),
+          apiRequest<Comment[]>("/api/comments", { cache: "no-store", signal: controller.signal }),
+          apiRequest<Rating[]>("/api/ratings", { cache: "no-store", signal: controller.signal }),
+          hasSession
+            ? apiRequest<BookRead[]>("/api/book-reads", { cache: "no-store", signal: controller.signal })
+            : Promise.resolve([] as BookRead[]),
+          hasSession
+            ? apiRequest<string[]>("/api/saved-books", { cache: "no-store", signal: controller.signal })
+            : Promise.resolve([] as string[]),
+        ]);
         if (!active) return;
-        setStore({ ...cached, books, savedBookIds });
+        const people = [profile, ...posts.map((post) => post.author), ...comments.map((comment) => comment.author)]
+          .filter((person): person is Reader => Boolean(person))
+          .filter((person, index, list) => list.findIndex((entry) => entry.id === person.id) === index);
+        setStore({ users: people, books, posts, comments, ratings, bookReads, savedBookIds });
       } catch (error) {
         if (!active || (error instanceof DOMException && error.name === "AbortError")) return;
         console.error("Could not load BookLeagued database data.", error);
-        setStore({ ...cached, books: [], savedBookIds: [] });
-        loadError = error instanceof Error ? error.message : "The book collection could not be loaded.";
+        setStore(makeInitialStore());
+        loadError = error instanceof Error ? error.message : "Community data could not be loaded.";
       } finally {
         if (active) setLoadResult({ sessionKey, error: loadError });
       }
@@ -291,47 +212,31 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
       active = false;
       controller.abort();
     };
-  }, [children, status, sessionKey, sessionUser?.id]);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        users: [
-          ...(currentUser ? [currentUser] : []),
-          ...store.users.filter((user) => user.id !== currentUser?.id),
-        ].map(({ id, name, avatar, avatarImageUrl, bio, createdAt }) => ({ id, name, avatar, avatarImageUrl, bio, createdAt })),
-        posts: store.posts,
-        comments: store.comments,
-        ratings: store.ratings,
-        bookReads: store.bookReads,
-      }));
-    } catch (error) {
-      console.error("Could not save local discussion data.", error);
-    }
-  }, [ready, currentUser, store.users, store.posts, store.comments, store.ratings, store.bookReads]);
+  }, [sessionPending, sessionKey, hasSession]);
 
   const logout = useCallback(async () => {
-    await signOut({ redirect: false });
+    await authClient.signOut();
   }, []);
 
   const updateProfile = useCallback(async (name: string, bio: string, avatar: string, avatarImageUrl?: string) => {
     if (!currentUser) throw new Error("Please sign in to update your profile.");
+    await authClient.updateUser({ name: name.trim() });
     const updatedUser = await apiRequest<Reader>("/api/profile", {
       method: "PUT",
       body: JSON.stringify({ name, bio, avatar, avatarImageUrl }),
     });
-    await updateSession();
+    setCurrentUser(updatedUser);
     setStore((current) => ({
       ...current,
       users: [updatedUser, ...current.users.filter((user) => user.id !== updatedUser.id)],
     }));
-  }, [currentUser, updateSession]);
+  }, [currentUser]);
 
   const deleteAccount = useCallback(async () => {
     if (!currentUser) throw new Error("Please sign in to delete your account.");
     const userId = currentUser.id;
     await apiRequest<void>("/api/profile", { method: "DELETE" });
+    setCurrentUser(null);
     setStore((current) => {
       const postIds = new Set(current.posts.filter((post) => post.authorUserId === userId).map((post) => post.id));
       const deletedBookIds = new Set(current.books.filter((book) => book.addedByUserId === userId).map((book) => book.id));
@@ -346,7 +251,7 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
         savedBookIds: [],
       };
     });
-    await signOut({ redirect: false });
+    await authClient.signOut();
   }, [currentUser]);
 
   const saveBook = useCallback(async (input: Omit<Book, "id" | "createdAt" | "addedByUserId">, id?: string) => {
@@ -394,38 +299,27 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
 
   const currentUserId = currentUser?.id ?? null;
 
-  const savePost = useCallback((input: Omit<Post, "id" | "createdAt" | "updatedAt" | "authorUserId">, id?: string) => {
+  const savePost = useCallback(async (input: Omit<Post, "id" | "createdAt" | "updatedAt" | "authorUserId" | "author">, id?: string) => {
     if (!currentUserId) throw new Error("Please sign in to publish a post.");
     if (!input.title.trim() || !input.description.trim()) throw new Error("A title and description are required.");
-    const newId = id ?? makeId("post");
-    setStore((current) => {
-      const existing = current.posts.find((post) => post.id === id);
-      if (existing) {
-        if (existing.authorUserId !== currentUserId) return current;
-        return {
-          ...current,
-          posts: current.posts.map((post) => post.id === id ? { ...post, ...input, updatedAt: new Date().toISOString() } : post),
-        };
-      }
-      return {
-        ...current,
-        posts: [{
-          ...input,
-          id: newId,
-          authorUserId: currentUserId,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        }, ...current.posts],
-      };
+    const post = await apiRequest<Post>(id ? `/api/posts/${encodeURIComponent(id)}` : "/api/posts", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(input),
     });
-    return newId;
+    setStore((current) => ({
+      ...current,
+      users: post.author
+        ? [post.author, ...current.users.filter((person) => person.id !== post.authorUserId)]
+        : current.users,
+      posts: [post, ...current.posts.filter((item) => item.id !== post.id)],
+    }));
+    return post.id;
   }, [currentUserId]);
 
-  const deletePost = useCallback((id: string) => {
-    if (!currentUserId) return;
+  const deletePost = useCallback(async (id: string) => {
+    if (!currentUserId) throw new Error("Please sign in to delete a discussion.");
+    await apiRequest<void>(`/api/posts/${encodeURIComponent(id)}`, { method: "DELETE" });
     setStore((current) => {
-      const post = current.posts.find((item) => item.id === id);
-      if (!post || post.authorUserId !== currentUserId) return current;
       return {
         ...current,
         posts: current.posts.filter((item) => item.id !== id),
@@ -434,64 +328,59 @@ export function DemoStoreProvider({ children }: { children: ReactNode }) {
     });
   }, [currentUserId]);
 
-  const saveComment = useCallback((content: string, postId: string, id?: string) => {
+  const saveComment = useCallback(async (content: string, postId: string, id?: string) => {
     if (!content.trim()) throw new Error("A comment cannot be empty.");
     if (!currentUserId) throw new Error("Please sign in to comment.");
-    setStore((current) => {
-      if (id) {
-        return {
-          ...current,
-          comments: current.comments.map((comment) =>
-            comment.id === id && comment.authorUserId === currentUserId
-              ? { ...comment, content: content.trim() }
-              : comment,
-          ),
-        };
-      }
-      return {
-        ...current,
-        comments: [
-          ...current.comments,
-          { id: makeId("comment"), content: content.trim(), postId, authorUserId: currentUserId, createdAt: new Date().toISOString() },
-        ],
-      };
+    const comment = await apiRequest<Comment>(id ? `/api/comments/${encodeURIComponent(id)}` : "/api/comments", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(id ? { content } : { content, postId }),
     });
-  }, [currentUserId]);
-
-  const deleteComment = useCallback((id: string) => {
-    if (!currentUserId) return;
     setStore((current) => ({
       ...current,
-      comments: current.comments.filter((comment) => !(comment.id === id && comment.authorUserId === currentUserId)),
+      users: comment.author
+        ? [comment.author, ...current.users.filter((person) => person.id !== comment.authorUserId)]
+        : current.users,
+      comments: id
+        ? current.comments.map((item) => item.id === id ? comment : item)
+        : [...current.comments, comment],
     }));
   }, [currentUserId]);
 
-  const markBookAsRead = useCallback((bookId: string) => {
-    if (!currentUserId) return;
+  const deleteComment = useCallback(async (id: string) => {
+    if (!currentUserId) throw new Error("Please sign in to remove a comment.");
+    await apiRequest<void>(`/api/comments/${encodeURIComponent(id)}`, { method: "DELETE" });
+    setStore((current) => ({
+      ...current,
+      comments: current.comments.filter((comment) => comment.id !== id),
+    }));
+  }, [currentUserId]);
+
+  const markBookAsRead = useCallback(async (bookId: string) => {
+    if (!currentUserId) throw new Error("Please sign in to mark a book as read.");
+    const read = await apiRequest<BookRead>("/api/book-reads", {
+      method: "POST",
+      body: JSON.stringify({ bookId }),
+    });
     setStore((current) => {
-      if (!current.books.some((book) => book.id === bookId)) return current;
-      if (current.bookReads.some((read) => read.userId === currentUserId && read.bookId === bookId)) return current;
+      if (current.bookReads.some((item) => item.id === read.id)) return current;
       return {
         ...current,
-        bookReads: [...current.bookReads, { id: makeId("book-read"), userId: currentUserId, bookId, readAt: new Date().toISOString() }],
+        bookReads: [...current.bookReads, read],
       };
     });
   }, [currentUserId]);
 
-  const saveRating = useCallback((bookId: string, value: number) => {
+  const saveRating = useCallback(async (bookId: string, value: number) => {
     if (!Number.isInteger(value) || value < 1 || value > 5) throw new Error("A book rating must be a whole number from 1 to 5.");
-    if (!currentUserId) return;
+    if (!currentUserId) throw new Error("Please sign in to rate a book.");
+    const rating = await apiRequest<Rating>("/api/ratings", {
+      method: "POST",
+      body: JSON.stringify({ bookId, value }),
+    });
     setStore((current) => {
-      if (!current.books.some((book) => book.id === bookId)) return current;
-      if (!current.bookReads.some((read) => read.userId === currentUserId && read.bookId === bookId)) return current;
-      const existing = current.ratings.find((rating) => rating.userId === currentUserId && rating.bookId === bookId);
-      const now = new Date().toISOString();
-      if (existing) {
-        return { ...current, ratings: current.ratings.map((rating) => rating.id === existing.id ? { ...rating, value, updatedAt: now } : rating) };
-      }
       return {
         ...current,
-        ratings: [...current.ratings, { id: makeId("rating"), value, userId: currentUserId, bookId, createdAt: now, updatedAt: now }],
+        ratings: [rating, ...current.ratings.filter((item) => item.id !== rating.id)],
       };
     });
   }, [currentUserId]);

@@ -16,6 +16,7 @@ export default function PostForm({ searchParams }: { searchParams: Promise<{ edi
   const [coverImageUrl, setCoverImageUrl] = useState<string>();
   const [readingUrl, setReadingUrl] = useState<string>();
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const titleValue = title ?? post?.title ?? "";
   const bookValue = bookId ?? post?.bookId ?? selectedBookId ?? "";
   const descriptionValue = description ?? post?.description ?? "";
@@ -30,15 +31,16 @@ export default function PostForm({ searchParams }: { searchParams: Promise<{ edi
     return <main className="content-page"><div className="empty-state glass-panel"><h2>You can only edit your own posts.</h2><Link href="/groups">Back to discussions</Link></div></main>;
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setBusy(true);
     try {
       if (!titleValue.trim() || !descriptionValue.trim()) {
         setError("Please add both a title and some discussion text.");
         return;
       }
-      const postId = savePost({
+      const postId = await savePost({
         title: titleValue.trim(),
         description: descriptionValue.trim(),
         bookId: bookValue || undefined,
@@ -48,6 +50,8 @@ export default function PostForm({ searchParams }: { searchParams: Promise<{ edi
       router.push(`/posts/${postId}`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save your post.");
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -117,8 +121,8 @@ export default function PostForm({ searchParams }: { searchParams: Promise<{ edi
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="composer-footer">
-            <div className="privacy-note"><span aria-hidden="true">✦</span><span>Saved in this browser’s demo reading room</span></div>
-            <button className="button button-green publish-button" type="submit">{editId ? "Save changes" : "Publish post"} <span aria-hidden="true">↗</span></button>
+            <div className="privacy-note"><span aria-hidden="true">✦</span><span>Saved to the BookLeagued reading room</span></div>
+            <button className="button button-green publish-button" disabled={busy} type="submit">{busy ? "Saving…" : editId ? "Save changes" : "Publish post"} <span aria-hidden="true">↗</span></button>
           </div>
         </form>
       </section>

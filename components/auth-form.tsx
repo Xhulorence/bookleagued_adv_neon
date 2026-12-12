@@ -4,28 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { signIn } from "next-auth/react";
-
-async function getResponseError(response: Response, fallback: string) {
-  const body = await response.text();
-  if (!body) return fallback;
-
-  try {
-    const payload: unknown = JSON.parse(body);
-    if (
-      typeof payload === "object" &&
-      payload !== null &&
-      "error" in payload &&
-      typeof payload.error === "string"
-    ) {
-      return payload.error;
-    }
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-  }
-
-  return fallback;
-}
+import { isAuthError } from "@neon/auth/next";
+import { authClient } from "@/lib/auth/client";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
@@ -47,27 +27,28 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     try {
       if (isSignup) {
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
-        const response = await fetch("/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password, confirmPassword }),
+        await authClient.signUp.email({
+          name: name.trim(),
+          email: email.trim().toLowerCase(),
+          password,
         });
-        if (!response.ok) {
-          throw new Error(await getResponseError(
-            response,
-            "Could not create your account. Please check the server and database configuration.",
-          ));
-        }
+      } else {
+        await authClient.signIn.email({
+          email: email.trim().toLowerCase(),
+          password,
+        });
       }
 
-      const result = await signIn("credentials", { email, password, redirect: false });
-      if (result?.error) {
-        throw new Error(isSignup ? "Your account was created, but automatic sign in failed. Please log in." : "That email and password do not match an account.");
-      }
       router.replace("/");
       router.refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not complete sign in.");
+      if (isAuthError(reason) && reason.code === "invalid_credentials") {
+        setError("That email and password do not match an account.");
+      } else if (reason instanceof Error) {
+        setError(reason.message || "Could not complete sign in.");
+      } else {
+        setError("Could not complete sign in.");
+      }
     } finally {
       setBusy(false);
     }
@@ -125,7 +106,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <Link href={isSignup ? "/login" : "/signup"}>{isSignup ? "Log in" : "Create Account"}</Link>
         </div>
         <button className="guest-button" onClick={guest} type="button">Explore as a guest</button>
-        <p className="auth-disclaimer">Your account is securely stored in the BookLeagued database.</p>
+        <p className="auth-disclaimer">Your login is securely handled by Neon Auth.</p>
       </section>
     </main>
   );

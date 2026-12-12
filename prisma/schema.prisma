@@ -10,8 +10,9 @@ datasource db {
 
 model User {
   id             String    @id @default(cuid())
-  name           String?
-  email          String?   @unique
+  neonAuthUserId String?   @unique
+  name           String
+  email          String    @unique
   emailVerified  DateTime?
   image          String?
   avatarImageUrl String?   @db.Text
@@ -72,7 +73,7 @@ model Book {
   author        String
   genre         String
   description   String   @db.Text
-  coverImageUrl String?
+  coverImage    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   addedByUserId String?
@@ -90,31 +91,31 @@ model Book {
 model Post {
   id            String   @id @default(cuid())
   title         String
-  description   String   @db.Text
-  authorUserId  String
+  content       String   @db.Text
+  userId        String
   bookId        String?
   coverImageUrl String?
   readingUrl    String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  author   User      @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  author   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   book     Book?     @relation(fields: [bookId], references: [id], onDelete: SetNull)
   comments Comment[]
 
-  @@index([authorUserId, createdAt])
+  @@index([userId, createdAt])
   @@index([bookId, createdAt])
 }
 
 model Comment {
-  id           String   @id @default(cuid())
-  content      String   @db.Text
-  authorUserId String
-  postId       String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id        String   @id @default(cuid())
+  content   String   @db.Text
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  author User @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [userId], references: [id], onDelete: Cascade)
   post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@index([postId, createdAt])

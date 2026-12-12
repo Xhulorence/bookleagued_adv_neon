@@ -32,6 +32,8 @@ export async function POST(request: Request) {
   if (typeof bookId !== "string" || !bookId) return Response.json({ error: "Please select a valid book." }, { status: 400 });
 
   try {
+    const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } });
+    if (!book) return Response.json({ error: "The selected book could not be found." }, { status: 404 });
     await prisma.savedBook.upsert({
       where: { userId_bookId: { userId: user.id, bookId } },
       create: { userId: user.id, bookId },

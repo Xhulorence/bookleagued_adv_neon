@@ -6,11 +6,11 @@ import { prisma } from "@/lib/prisma";
 export async function GET() {
   try {
     await prisma.book.createMany({
-      data: initialBooks.map((book) => ({ ...book, addedByUserId: null })),
+      data: initialBooks.map(({ coverImageUrl, ...book }) => ({ ...book, coverImage: coverImageUrl, addedByUserId: null })),
       skipDuplicates: true,
     });
     const books = await prisma.book.findMany({ orderBy: [{ createdAt: "desc" }, { title: "asc" }] });
-    return Response.json(books, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(books.map(({ coverImage, ...book }) => ({ ...book, coverImageUrl: coverImage })), { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Could not load books from the database.", error);
     return Response.json({ error: "The book collection is temporarily unavailable." }, { status: 503 });
@@ -53,8 +53,17 @@ export async function POST(request: Request) {
   if (!input) return Response.json({ error: "Please provide valid title, author, genre, description, and cover details." }, { status: 400 });
 
   try {
-    const book = await prisma.book.create({ data: { ...input, addedByUserId: user.id } });
-    return Response.json(book, { status: 201 });
+    const book = await prisma.book.create({
+      data: {
+        title: input.title,
+        author: input.author,
+        genre: input.genre,
+        description: input.description,
+        coverImage: input.coverImageUrl,
+        addedByUserId: user.id,
+      },
+    });
+    return Response.json({ ...book, coverImageUrl: book.coverImage }, { status: 201 });
   } catch (error) {
     console.error("Could not create book.", error);
     return Response.json({ error: "Could not add this book. Please try again." }, { status: 500 });
@@ -80,11 +89,17 @@ export async function PUT(request: Request) {
   try {
     const updated = await prisma.book.updateMany({
       where: { id: body.id, addedByUserId: user.id },
-      data: input,
+      data: {
+        title: input.title,
+        author: input.author,
+        genre: input.genre,
+        description: input.description,
+        coverImage: input.coverImageUrl,
+      },
     });
     if (!updated.count) return Response.json({ error: "Book not found or you do not have permission to edit it." }, { status: 404 });
     const book = await prisma.book.findUnique({ where: { id: body.id } });
-    return Response.json(book);
+    return Response.json(book ? { ...book, coverImageUrl: book.coverImage } : null);
   } catch (error) {
     console.error("Could not update book.", error);
     return Response.json({ error: "Could not save this book. Please try again." }, { status: 500 });
